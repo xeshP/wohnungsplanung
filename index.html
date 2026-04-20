@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wohnungsplaner</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #eef1f5;
+    color: #2c3e50;
+    display: grid;
+    grid-template-columns: 270px 1fr 290px;
+    grid-template-rows: 52px 1fr 28px;
+    grid-template-areas:
+      "header header header"
+      "sidebar canvas properties"
+      "footer footer footer";
+    font-size: 13px;
+  }
+  header {
+    grid-area: header;
+    background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+    color: white;
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    gap: 6px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    z-index: 10;
+  }
+  header h1 {
+    font-size: 15px;
+    margin-right: 14px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+  }
+  button {
+    padding: 6px 11px;
+    border: none;
+    border-radius: 4px;
+    background: #3498db;
+    color: white;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 500;
+    transition: background 0.15s;
+    white-space: nowrap;
+  }
+  button:hover { background: #2980b9; }
+  button.secondary { background: #546e7a; }
+  button.secondary:hover { background: #455a64; }
+  button.success { background: #27ae60; }
+  button.success:hover { background: #229954; }
+  button.danger { background: #e74c3c; }
+  button.danger:hover { background: #c0392b; }
+  button:disabled { background: #95a5a6; cursor: not-allowed; }
+
+  aside.sidebar {
+    grid-area: sidebar;
+    background: white;
+    overflow-y: auto;
+    border-right: 1px solid #dde2e8;
+  }
+  .sidebar-header {
+    padding: 10px 12px;
+    background: #f8f9fb;
+    border-bottom: 1px solid #e8ecf1;
+    font-weight: 600;
+    font-size: 12px;
+    color: #5a6c7d;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+  .category { padding: 4px 8px; }
+  .category h3 {
+    font-size: 11px;
+    text-transform: uppercase;
+    color: #7a8a99;
+    padding: 8px 6px 4px;
+    letter-spacing: 0.3px;
+    font-weight: 700;
+  }
+  .furniture-item {
+    padding: 7px 10px;
+    margin: 2px 0;
+    background: #f8f9fb;
+    border: 1px solid #e4e8ed;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: all 0.12s;
+  }
+  .furniture-item:hover {
+    background: #e8f0fa;
+    border-color: #3498db;
+    transform: translateX(2px);
+  }
+  .furniture-item:active { transform: translateX(2px) scale(0.98); }
+  .furniture-item .dim {
+    color: #95a5a6;
+    font-size: 10px;
+    margin-left: 8px;
+  }
+  .swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    border: 1px solid rgba(0,0,0,0.15);
+    display: inline-block;
+    margin-right: 7px;
+    vertical-align: middle;
+    box-shadow: inset 0 1px 1px rgba(255,255,255,0.4);
+  }
+
+  main {
+    grid-area: canvas;
+    background: #f5f7fa;
+    position: relative;
+    overflow: hidden;
+  }
+  svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    user-select: none;
+  }
+
+  aside.properties {
+    grid-area: properties;
+    background: white;
+    border-left: 1px solid #dde2e8;
+    overflow-y: auto;
+  }
+  .properties-header {
+    padding: 10px 12px;
+    background: #f8f9fb;
+    border-bottom: 1px solid #e8ecf1;
+    font-weight: 600;
+    font-size: 12px;
+    color: #5a6c7d;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .properties-content { padding: 12px; }
+  .prop-row {
+    display: flex;
+    align-items: center;
+    margin: 6px 0;
+    gap: 8px;
+  }
+  .prop-row label {
+    width: 78px;
+    font-size: 12px;
+    color: #5a6c7d;
+    font-weight: 500;
+  }
+  .prop-row input, .prop-row select {
+    flex: 1;
+    padding: 5px 7px;
+    border: 1px solid #dde2e8;
+    border-radius: 4px;
+    font-size: 12px;
+    background: white;
+    font-family: inherit;
+  }
+  .prop-row input:focus, .prop-row select:focus {
+    outline: none;
+    border-color: #3498db;
+    box-shadow: 0 0 0 2px rgba(52,152,219,0.15);
+  }
+  .prop-row input[type=color] { padding: 2px; height: 28px; cursor: pointer; }
+  .prop-info {
+    background: #f4f7fb;
+    padding: 8px 10px;
+    border-radius: 5px;
+    margin-top: 10px;
+    font-size: 11px;
+    color: #5a6c7d;
+    line-height: 1.5;
+  }
+  .prop-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+  }
+  .prop-actions button { flex: 1; min-width: 80px; }
+  .empty-hint {
+    color: #95a5a6;
+    font-size: 12px;
+    text-align: center;
+    padding: 30px 20px;
+    line-height: 1.6;
+  }
+
+  footer {
+    grid-area: footer;
+    background: #34495e;
+    color: #cfd8dc;
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    font-size: 11px;
+    gap: 18px;
+    font-family: 'SF Mono', Menlo, Consolas, monospace;
+  }
+  footer .spacer { flex: 1; }
+
+  .zoom-controls {
+    position: absolute;
+    bottom: 14px;
+    right: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    z-index: 5;
+  }
+  .zoom-controls button {
+    width: 34px;
+    height: 34px;
+    border-radius: 4px;
+    font-size: 16px;
+    background: white;
+    color: #2c3e50;
+    border: 1px solid #dde2e8;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .zoom-controls button:hover { background: #f0f4f8; }
+
+  .hint {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    background: rgba(44, 62, 80, 0.88);
+    color: white;
+    padding: 10px 12px;
+    border-radius: 5px;
+    font-size: 11px;
+    max-width: 260px;
+    pointer-events: none;
+    line-height: 1.55;
+    backdrop-filter: blur(4px);
+  }
+  .hint strong { color: #7ed6a7; }
+  .hint kbd {
+    background: rgba(255,255,255,0.18);
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-family: monospace;
+    font-size: 10px;
+  }
+
+  #customModal {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+  }
+  #customModal.show { display: flex; }
+  #customModal .panel {
+    background: white;
+    border-radius: 8px;
+    padding: 20px;
+    min-width: 320px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  }
+  #customModal h2 { font-size: 16px; margin-bottom: 14px; color: #2c3e50; }
+
+  /* SVG visual styles */
+  text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; pointer-events: none; user-select: none; }
+
+  @media print {
+    body { grid-template-columns: 1fr; grid-template-rows: 1fr; grid-template-areas: "canvas"; background: white; }
+    header, aside, footer, .hint, .zoom-controls { display: none !important; }
+    main { overflow: visible; background: white; }
+    @page { size: landscape; margin: 10mm; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏠 Wohnungsplaner</h1>
+  <button onclick="addRoom()">+ Raum</button>
+  <button onclick="openCustomFurnitureModal()">+ Möbel</button>
+  <button class="secondary" onclick="toggleGrid()" id="gridBtn">Raster: An</button>
+  <button class="secondary" onclick="loadDemo()">Demo laden</button>
+  <button class="success" onclick="exportJSON()">Export</button>
+  <button class="success" onclick="document.getElementById('fileInput').click()">Import</button>
+  <input type="file" id="fileInput" accept=".json" style="display:none" onchange="importJSON(event)">
+  <button class="secondary" onclick="window.print()">Drucken</button>
+  <button class="danger" onclick="clearAll()">Alles löschen</button>
+  <div style="flex:1"></div>
+  <span style="font-size:11px;opacity:0.75">Zoom: <span id="zoomDisplay">100%</span></span>
+</header>
+
+<aside class="sidebar">
+  <div class="sidebar-header">Möbel-Bibliothek</div>
+  <div id="catalog"></div>
+</aside>
+
+<main>
+  <svg id="canvas" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <pattern id="pGrid" patternUnits="userSpaceOnUse" x="0" y="0" width="10" height="10">
+        <path d="M 10 0 L 0 0 L 0 10" fill="none" stroke="#e4e9ef" stroke-width="1"/>
+      </pattern>
+      <pattern id="pGridMajor" patternUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+        <path d="M 100 0 L 0 0 L 0 100" fill="none" stroke="#c5ccd6" stroke-width="1"/>
+      </pattern>
+    </defs>
+    <rect id="gridBg" width="100%" height="100%" fill="url(#pGrid)"/>
+    <rect id="gridBgMajor" width="100%" height="100%" fill="url(#pGridMajor)"/>
+    <g id="world"></g>
+  </svg>
+
+  <div class="hint">
+    <strong>Bedienung:</strong><br>
+    • Möbel aus Liste klicken → hinzufügen<br>
+    • Ziehen = bewegen<br>
+    • <kbd>R</kbd> = drehen · <kbd>Entf</kbd> = löschen<br>
+    • Pfeiltasten = nudgen<br>
+    • Mausrad = Zoom · Mittelklick + Ziehen = Ansicht verschieben
+  </div>
+
+  <div class="zoom-controls">
+    <button onclick="zoomBy(1.25)" title="Heranzoomen">+</button>
+    <button onclick="zoomBy(0.8)" title="Herauszoomen">−</button>
+    <button onclick="resetView()" title="Ansicht zentrieren">⟲</button>
+    <button onclick="fitToContent()" title="An Inhalt anpassen">⤢</button>
+  </div>
+
+  <div id="customModal">
+    <div class="panel">
+      <h2>Eigenes Möbelstück</h2>
+      <div class="prop-row"><label>Name</label><input id="cfName" type="text" value="Möbelstück"></div>
+      <div class="prop-row"><label>Breite (cm)</label><input id="cfW" type="number" value="100" min="5"></div>
+      <div class="prop-row"><label>Tiefe (cm)</label><input id="cfH" type="number" value="60" min="5"></div>
+      <div class="prop-row"><label>Farbe</label><input id="cfColor" type="color" value="#a68262"></div>
+      <div class="prop-actions">
+        <button class="secondary" onclick="closeCustomFurnitureModal()">Abbrechen</button>
+        <button onclick="confirmCustomFurniture()">Hinzufügen</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<aside class="properties">
+  <div class="properties-header">Eigenschaften</div>
+  <div class="properties-content" id="propertiesContent">
+    <div class="empty-hint">Kein Element ausgewählt.<br><br>Klicke auf einen Raum oder ein Möbelstück, um die Details zu bearbeiten.</div>
+  </div>
+</aside>
+
+<footer>
+  <span id="statusbar">Bereit</span>
+  <div class="spacer"></div>
+  <span>Cursor: <span id="cursorPos">—</span></span>
+  <span>Räume: <span id="roomCount">0</span></span>
+  <span>Möbel: <span id="furnitureCount">0</span></span>
+  <span>Gesamtfläche: <span id="totalArea">0</span> m²</span>
+</footer>
+
+<script>
+// ============ Furniture Catalog ============
+const catalog = {
+  'Schlafzimmer': [
+    { name: 'Bett 90×200',        w: 90,  h: 200, color: '#e8c9a0' },
+    { name: 'Bett 140×200',       w: 140, h: 200, color: '#e8c9a0' },
+    { name: 'Bett 160×200',       w: 160, h: 200, color: '#e8c9a0' },
+    { name: 'Bett 180×200',       w: 180, h: 200, color: '#e8c9a0' },
+    { name: 'Nachttisch',         w: 45,  h: 40,  color: '#c9a274' },
+    { name: 'Kleiderschrank 150', w: 150, h: 60,  color: '#8b6f47' },
+    { name: 'Kleiderschrank 200', w: 200, h: 60,  color: '#8b6f47' },
+    { name: 'Kleiderschrank 250', w: 250, h: 60,  color: '#8b6f47' },
+    { name: 'Kommode',            w: 120, h: 45,  color: '#8b6f47' }
+  ],
+  'Wohnzimmer': [
+    { name: 'Sofa 2-Sitzer',      w: 160, h: 90,  color: '#8ca9c4' },
+    { name: 'Sofa 3-Sitzer',      w: 220, h: 90,  color: '#8ca9c4' },
+    { name: 'Ecksofa',            w: 260, h: 200, color: '#8ca9c4' },
+    { name: 'Sessel',             w: 85,  h: 90,  color: '#a8c0d6' },
+    { name: 'Couchtisch',         w: 110, h: 60,  color: '#c9a274' },
+    { name: 'TV-Bank',            w: 160, h: 45,  color: '#8b6f47' },
+    { name: 'Bücherregal 80',     w: 80,  h: 30,  color: '#8b6f47' },
+    { name: 'Bücherregal 120',    w: 120, h: 30,  color: '#8b6f47' },
+    { name: 'Teppich 200×300',    w: 200, h: 300, color: '#f0e4d0' }
+  ],
+  'Esszimmer': [
+    { name: 'Esstisch 4 Pers.',   w: 120, h: 80,  color: '#c9a274' },
+    { name: 'Esstisch 6 Pers.',   w: 180, h: 90,  color: '#c9a274' },
+    { name: 'Esstisch 8 Pers.',   w: 220, h: 100, color: '#c9a274' },
+    { name: 'Stuhl',              w: 45,  h: 50,  color: '#c9a274' },
+    { name: 'Sideboard',          w: 180, h: 45,  color: '#8b6f47' }
+  ],
+  'Küche': [
+    { name: 'Kühlschrank',        w: 60,  h: 65,  color: '#f5f5f5' },
+    { name: 'Gefrierschrank',     w: 60,  h: 65,  color: '#f5f5f5' },
+    { name: 'Herd',               w: 60,  h: 60,  color: '#333333' },
+    { name: 'Backofen',           w: 60,  h: 60,  color: '#333333' },
+    { name: 'Spülmaschine',       w: 60,  h: 60,  color: '#d5d5d5' },
+    { name: 'Spüle',              w: 80,  h: 60,  color: '#a8a8a8' },
+    { name: 'Arbeitsfläche 120',  w: 120, h: 60,  color: '#c9b587' },
+    { name: 'Arbeitsfläche 200',  w: 200, h: 60,  color: '#c9b587' },
+    { name: 'Küchenzeile 300',    w: 300, h: 60,  color: '#8b6f47' }
+  ],
+  'Badezimmer': [
+    { name: 'WC',                 w: 40,  h: 65,  color: '#ffffff' },
+    { name: 'Waschbecken',        w: 60,  h: 50,  color: '#ffffff' },
+    { name: 'Doppelwaschbecken',  w: 120, h: 50,  color: '#ffffff' },
+    { name: 'Dusche 80×80',       w: 80,  h: 80,  color: '#c8e0e8' },
+    { name: 'Dusche 90×90',       w: 90,  h: 90,  color: '#c8e0e8' },
+    { name: 'Dusche 100×100',     w: 100, h: 100, color: '#c8e0e8' },
+    { name: 'Badewanne',          w: 170, h: 75,  color: '#c8e0e8' },
+    { name: 'Waschmaschine',      w: 60,  h: 60,  color: '#e8e8e8' },
+    { name: 'Trockner',           w: 60,  h: 60,  color: '#e8e8e8' }
+  ],
+  'Arbeitszimmer': [
+    { name: 'Schreibtisch 120',   w: 120, h: 70,  color: '#c9a274' },
+    { name: 'Schreibtisch 160',   w: 160, h: 70,  color: '#c9a274' },
+    { name: 'Eck-Schreibtisch',   w: 180, h: 120, color: '#c9a274' },
+    { name: 'Bürostuhl',          w: 60,  h: 60,  color: '#4a4a4a' },
+    { name: 'Aktenschrank',       w: 80,  h: 40,  color: '#8b6f47' }
+  ],
+  'Flur / Diele': [
+    { name: 'Garderobe',          w: 100, h: 30,  color: '#8b6f47' },
+    { name: 'Schuhschrank',       w: 80,  h: 35,  color: '#8b6f47' },
+    { name: 'Spiegel',            w: 60,  h: 5,   color: '#b0c4d8' }
+  ],
+  'Strukturelemente': [
+    { name: 'Tür 80cm',           w: 80,  h: 12,  color: '#d4a574' },
+    { name: 'Tür 90cm',           w: 90,  h: 12,  color: '#d4a574' },
+    { name: 'Fenster 100',        w: 100, h: 12,  color: '#b0d0e0' },
+    { name: 'Fenster 140',        w: 140, h: 12,  color: '#b0d0e0' },
+    { name: 'Fenster 180',        w: 180, h: 12,  color: '#b0d0e0' },
+    { name: 'Heizkörper 80',      w: 80,  h: 12,  color: '#ffe4b5' },
+    { name: 'Heizkörper 120',     w: 120, h: 12,  color: '#ffe4b5' },
+    { name: 'Säule',              w: 30,  h: 30,  color: '#808080' }
+  ]
+};
+
+const ROOM_COLORS = ['#fef9f0','#f0f4fa','#fff5e0','#e8f4f8','#faf0f0','#f4faf0','#f8f0fa','#f0fafa'];
+
+// ============ State ============
+const state = {
+  rooms: [],
+  furniture: [],
+  selectedId: null,
+  view: { x: 80, y: 80, scale: 1.2 },
+  gridVisible: true,
+  nextId: 1
+};
+
+// ============ SVG Helpers ============
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function svgEl(tag, attrs = {}, text) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const k in attrs) if (attrs[k] !== undefined && attrs[k] !== null) el.setAttribute(k, attrs[k]);
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+function clientToWorld(cx, cy) {
+  const svg = document.getElementById('canvas');
+  const rect = svg.getBoundingClientRect();
+  return {
+    x: (cx - rect.left - state.view.x) / state.view.scale,
+    y: (cy - rect.top  - state.view.y) / state.view.scale
+  };
+}
+
+// ============ Catalog UI ============
+function renderCatalog() {
+  const container = document.getElementById('catalog');
+  container.innerHTML = '';
+  for (const cat in catalog) {
+    const div = document.createElement('div');
+    div.className = 'category';
+    const h = document.createElement('h3');
+    h.textContent = cat;
+    div.appendChild(h);
+    catalog[cat].forEach(item => {
+      const el = document.createElement('div');
+      el.className = 'furniture-item';
+      el.innerHTML =
+        `<span><span class="swatch" style="background:${item.color}"></span>${item.name}</span>` +
+        `<span class="dim">${item.w}×${item.h}</span>`;
+      el.onclick = () => addFurnitureFromTemplate(item);
+      div.appendChild(el);
+    });
+    container.appendChild(div);
+  }
+}
+
+// ============ Rendering ============
+function render() {
+  renderCanvas();
+  updateProperties();
+}
+
+function renderCanvas() {
+  const world = document.getElementById('world');
+  world.innerHTML = '';
+  world.setAttribute('transform', `translate(${state.view.x}, ${state.view.y}) scale(${state.view.scale})`);
+
+  const s = state.view.scale;
+
+  // Rooms
+  state.rooms.forEach(room => {
+    const g = svgEl('g', { 'data-id': room.id, 'data-type': 'room', style: 'cursor: pointer' });
+    const isSel = state.selectedId === room.id;
+    g.appendChild(svgEl('rect', {
+      x: room.x, y: room.y, width: room.width, height: room.height,
+      fill: room.color || '#fafafa',
+      stroke: isSel ? '#3498db' : '#2c3e50',
+      'stroke-width': isSel ? 10 : 7,
+      'vector-effect': 'non-scaling-stroke',
+      'stroke-linejoin': 'miter'
+    }));
+    // Room name + total area (top-left corner)
+    const nameText = `${room.name} · ${(room.width*room.height/10000).toFixed(2)} m²`;
+    g.appendChild(svgEl('text', {
+      x: room.x + 12,
+      y: room.y + 22/s + 4,
+      'font-size': 13/s,
+      'font-weight': '700',
+      fill: '#263238'
+    }, nameText));
+
+    // Wall dimension labels — show which measurement belongs to which wall
+    const wLabel = `↔ ${(room.width/100).toFixed(2).replace('.', ',')} m`;
+    const hLabel = `↕ ${(room.height/100).toFixed(2).replace('.', ',')} m`;
+
+    // Horizontal dimension: centered along bottom wall (inside, above bottom wall)
+    g.appendChild(svgEl('text', {
+      x: room.x + room.width/2,
+      y: room.y + room.height - 10/s,
+      'font-size': 12/s,
+      'text-anchor': 'middle',
+      'font-weight': '600',
+      fill: '#1565c0'
+    }, wLabel));
+
+    // Vertical dimension: centered along left wall, rotated 90° counter-clockwise
+    g.appendChild(svgEl('text', {
+      x: 0, y: 0,
+      'font-size': 12/s,
+      'text-anchor': 'middle',
+      'font-weight': '600',
+      fill: '#1565c0',
+      transform: `translate(${room.x + 18/s}, ${room.y + room.height/2}) rotate(-90)`
+    }, hLabel));
+
+    world.appendChild(g);
+  });
+
+  // Furniture
+  state.furniture.forEach(f => {
+    const g = svgEl('g', { 'data-id': f.id, 'data-type': 'furniture', style: 'cursor: move' });
+    const cx = f.x + f.width/2;
+    const cy = f.y + f.height/2;
+    if (f.rotation) g.setAttribute('transform', `rotate(${f.rotation} ${cx} ${cy})`);
+    const isSel = state.selectedId === f.id;
+
+    g.appendChild(svgEl('rect', {
+      x: f.x, y: f.y, width: f.width, height: f.height,
+      fill: f.color || '#d4a574',
+      stroke: isSel ? '#3498db' : '#4a4a4a',
+      'stroke-width': isSel ? 3 : 1,
+      'vector-effect': 'non-scaling-stroke',
+      opacity: 0.92,
+      rx: 1
+    }));
+
+    // Orientation mark: little line at "front" of furniture
+    if (!['Tür 80cm','Tür 90cm','Fenster 100','Fenster 140','Fenster 180','Heizkörper 80','Heizkörper 120','Spiegel','Teppich 200×300'].includes(f.type)) {
+      g.appendChild(svgEl('line', {
+        x1: f.x + f.width*0.15, y1: f.y + f.height - 2,
+        x2: f.x + f.width*0.85, y2: f.y + f.height - 2,
+        stroke: '#2c3e50', 'stroke-width': 2,
+        'vector-effect': 'non-scaling-stroke',
+        opacity: 0.4
+      }));
+    }
+
+    // Label — choose smaller font for small items
+    const minDim = Math.min(f.width, f.height);
+    const fontSize = Math.max(6, Math.min(11, minDim/3)) / s;
+    g.appendChild(svgEl('text', {
+      x: cx, y: cy,
+      'font-size': fontSize,
+      'text-anchor': 'middle',
+      'dominant-baseline': 'middle',
+      fill: '#1a1a1a',
+      'font-weight': '500'
+    }, f.name));
+
+    // Dimension label for selected furniture
+    if (isSel) {
+      g.appendChild(svgEl('text', {
+        x: cx, y: cy + fontSize * 1.2,
+        'font-size': fontSize * 0.85,
+        'text-anchor': 'middle',
+        'dominant-baseline': 'middle',
+        fill: '#2980b9',
+        'font-weight': '500'
+      }, `${f.width}×${f.height} cm`));
+    }
+
+    world.appendChild(g);
+  });
+
+  updateStatus();
+  updateGrid();
+  document.getElementById('zoomDisplay').textContent = Math.round(state.view.scale * 100) + '%';
+}
+
+function updateGrid() {
+  const s = state.view.scale;
+  const minor = 10 * s, major = 100 * s;
+  const p1 = document.getElementById('pGrid');
+  p1.setAttribute('width', minor);
+  p1.setAttribute('height', minor);
+  p1.setAttribute('x', state.view.x);
+  p1.setAttribute('y', state.view.y);
+  p1.querySelector('path').setAttribute('d', `M ${minor} 0 L 0 0 L 0 ${minor}`);
+
+  const p2 = document.getElementById('pGridMajor');
+  p2.setAttribute('width', major);
+  p2.setAttribute('height', major);
+  p2.setAttribute('x', state.view.x);
+  p2.setAttribute('y', state.view.y);
+  p2.querySelector('path').setAttribute('d', `M ${major} 0 L 0 0 L 0 ${major}`);
+
+  document.getElementById('gridBg').style.display = (state.gridVisible && minor >= 4) ? '' : 'none';
+  document.getElementById('gridBgMajor').style.display = state.gridVisible ? '' : 'none';
+}
+
+function updateStatus() {
+  document.getElementById('roomCount').textContent = state.rooms.length;
+  document.getElementById('furnitureCount').textContent = state.furniture.length;
+  const total = state.rooms.reduce((a, r) => a + r.width*r.height/10000, 0);
+  document.getElementById('totalArea').textContent = total.toFixed(1);
+}
+
+function findItem(id) {
+  return state.rooms.find(r => r.id === id) || state.furniture.find(f => f.id === id);
+}
+
+function isRoom(item) { return state.rooms.includes(item); }
+
+// ============ Properties Panel ============
+function updateProperties() {
+  const panel = document.getElementById('propertiesContent');
+  if (!state.selectedId) {
+    panel.innerHTML = '<div class="empty-hint">Kein Element ausgewählt.<br><br>Klicke auf einen Raum oder ein Möbelstück, um die Details zu bearbeiten.</div>';
+    return;
+  }
+  const item = findItem(state.selectedId);
+  if (!item) {
+    state.selectedId = null;
+    return updateProperties();
+  }
+  const room = isRoom(item);
+  const areaSqm = (item.width * item.height / 10000).toFixed(2);
+
+  panel.innerHTML = `
+    <div class="prop-row">
+      <label>${room ? 'Raumname' : 'Name'}</label>
+      <input type="text" value="${escapeHtml(item.name)}" oninput="updateProp(${item.id},'name',this.value)">
+    </div>
+    <div class="prop-row">
+      <label>Position X</label>
+      <input type="number" value="${Math.round(item.x)}" step="10" oninput="updateProp(${item.id},'x',+this.value)"> <span style="font-size:11px;color:#95a5a6">cm</span>
+    </div>
+    <div class="prop-row">
+      <label>Position Y</label>
+      <input type="number" value="${Math.round(item.y)}" step="10" oninput="updateProp(${item.id},'y',+this.value)"> <span style="font-size:11px;color:#95a5a6">cm</span>
+    </div>
+    <div class="prop-row">
+      <label>Breite</label>
+      <input type="number" value="${item.width}" step="10" min="5" oninput="updateProp(${item.id},'width',+this.value)"> <span style="font-size:11px;color:#95a5a6">cm</span>
+    </div>
+    <div class="prop-row">
+      <label>${room ? 'Länge' : 'Tiefe'}</label>
+      <input type="number" value="${item.height}" step="10" min="5" oninput="updateProp(${item.id},'height',+this.value)"> <span style="font-size:11px;color:#95a5a6">cm</span>
+    </div>
+    ${!room ? `
+    <div class="prop-row">
+      <label>Drehung</label>
+      <input type="number" value="${item.rotation || 0}" step="15" oninput="updateProp(${item.id},'rotation',+this.value)"> <span style="font-size:11px;color:#95a5a6">°</span>
+    </div>` : ''}
+    <div class="prop-row">
+      <label>Farbe</label>
+      <input type="color" value="${item.color || '#d4a574'}" oninput="updateProp(${item.id},'color',this.value)">
+    </div>
+    <div class="prop-info" id="propInfoBox">
+      <strong>${room ? '📐' : '🛋️'} ${room ? 'Raumfläche' : 'Stellfläche'}:</strong> ${areaSqm} m²<br>
+      <strong>📏 Maße:</strong> ${(item.width/100).toFixed(2)} m × ${(item.height/100).toFixed(2)} m
+    </div>
+    <div class="prop-actions">
+      ${!room ? '<button onclick="rotateSelected(90)">↻ 90°</button>' : ''}
+      ${!room ? '<button class="secondary" onclick="duplicateSelected()">Kopie</button>' : ''}
+      <button class="danger" onclick="deleteSelected()">🗑 Löschen</button>
+    </div>
+  `;
+}
+
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function updateProp(id, key, value) {
+  const item = findItem(id);
+  if (!item) return;
+  if (typeof value === 'number' && isNaN(value)) return;
+  if ((key === 'width' || key === 'height') && (!value || value < 1)) return;
+  item[key] = value;
+  renderCanvas();
+  updateInfoBox();
+  saveState();
+}
+
+function updateInfoBox() {
+  if (!state.selectedId) return;
+  const item = findItem(state.selectedId);
+  if (!item) return;
+  const box = document.getElementById('propInfoBox');
+  if (!box) return;
+  const room = isRoom(item);
+  const areaSqm = (item.width * item.height / 10000).toFixed(2);
+  box.innerHTML = `<strong>${room ? '📐' : '🛋️'} ${room ? 'Raumfläche' : 'Stellfläche'}:</strong> ${areaSqm} m²<br><strong>📏 Maße:</strong> ${(item.width/100).toFixed(2)} m × ${(item.height/100).toFixed(2)} m`;
+}
+
+// ============ Room / Furniture Actions ============
+function addRoom() {
+  const name = prompt('Raumname:', 'Wohnzimmer');
+  if (!name) return;
+  const widthM = parseFloat((prompt('Breite in Metern:', '4') || '').replace(',', '.'));
+  const heightM = parseFloat((prompt('Länge in Metern:', '5') || '').replace(',', '.'));
+  if (!widthM || !heightM || widthM <= 0 || heightM <= 0) { alert('Ungültige Maße.'); return; }
+  const canvas = document.getElementById('canvas');
+  const center = clientToWorld(canvas.clientWidth/2, canvas.clientHeight/2);
+  const color = ROOM_COLORS[state.rooms.length % ROOM_COLORS.length];
+  const room = {
+    id: state.nextId++,
+    name,
+    x: Math.round((center.x - widthM*50) / 10) * 10,
+    y: Math.round((center.y - heightM*50) / 10) * 10,
+    width: widthM * 100,
+    height: heightM * 100,
+    color
+  };
+  state.rooms.push(room);
+  state.selectedId = room.id;
+  render();
+  saveState();
+  setStatus(`Raum "${name}" hinzugefügt.`);
+}
+
+function addFurnitureFromTemplate(tpl) {
+  const canvas = document.getElementById('canvas');
+  const center = clientToWorld(canvas.clientWidth/2, canvas.clientHeight/2);
+  let nx = center.x - tpl.w/2;
+  let ny = center.y - tpl.h/2;
+  if (state.gridVisible) { nx = Math.round(nx/10)*10; ny = Math.round(ny/10)*10; }
+  const f = {
+    id: state.nextId++,
+    type: tpl.name,
+    name: tpl.name,
+    x: nx, y: ny,
+    width: tpl.w, height: tpl.h,
+    rotation: 0,
+    color: tpl.color
+  };
+  state.furniture.push(f);
+  state.selectedId = f.id;
+  render();
+  saveState();
+  setStatus(`"${tpl.name}" hinzugefügt.`);
+}
+
+function openCustomFurnitureModal() { document.getElementById('customModal').classList.add('show'); document.getElementById('cfName').focus(); }
+function closeCustomFurnitureModal() { document.getElementById('customModal').classList.remove('show'); }
+function confirmCustomFurniture() {
+  const name = document.getElementById('cfName').value.trim() || 'Möbel';
+  const w = Math.max(5, +document.getElementById('cfW').value || 100);
+  const h = Math.max(5, +document.getElementById('cfH').value || 60);
+  const color = document.getElementById('cfColor').value;
+  addFurnitureFromTemplate({ name, w, h, color });
+  closeCustomFurnitureModal();
+}
+
+function rotateSelected(delta = 90) {
+  const item = findItem(state.selectedId);
+  if (!item || isRoom(item)) return;
+  item.rotation = ((item.rotation || 0) + delta) % 360;
+  render();
+  saveState();
+}
+
+function duplicateSelected() {
+  const item = findItem(state.selectedId);
+  if (!item || isRoom(item)) return;
+  const copy = { ...item, id: state.nextId++, x: item.x + 20, y: item.y + 20 };
+  state.furniture.push(copy);
+  state.selectedId = copy.id;
+  render();
+  saveState();
+}
+
+function deleteSelected() {
+  if (!state.selectedId) return;
+  const item = findItem(state.selectedId);
+  if (!item) return;
+  if (isRoom(item)) {
+    if (!confirm(`Raum "${item.name}" wirklich löschen?`)) return;
+    state.rooms = state.rooms.filter(r => r.id !== state.selectedId);
+  } else {
+    state.furniture = state.furniture.filter(f => f.id !== state.selectedId);
+  }
+  state.selectedId = null;
+  render();
+  saveState();
+  setStatus('Element gelöscht.');
+}
+
+function clearAll() {
+  if (state.rooms.length === 0 && state.furniture.length === 0) return;
+  if (!confirm('Gesamte Planung unwiderruflich löschen?')) return;
+  state.rooms = [];
+  state.furniture = [];
+  state.selectedId = null;
+  state.nextId = 1;
+  render();
+  saveState();
+  setStatus('Alles gelöscht.');
+}
+
+function toggleGrid() {
+  state.gridVisible = !state.gridVisible;
+  document.getElementById('gridBtn').textContent = 'Raster: ' + (state.gridVisible ? 'An' : 'Aus');
+  render();
+  saveState();
+}
+
+// ============ View: zoom/pan ============
+function zoomBy(factor, cx, cy) {
+  const svg = document.getElementById('canvas');
+  if (cx === undefined) { cx = svg.clientWidth/2; cy = svg.clientHeight/2; }
+  const before = { x: (cx - state.view.x) / state.view.scale, y: (cy - state.view.y) / state.view.scale };
+  state.view.scale = Math.max(0.1, Math.min(10, state.view.scale * factor));
+  state.view.x = cx - before.x * state.view.scale;
+  state.view.y = cy - before.y * state.view.scale;
+  render();
+}
+
+function resetView() {
+  state.view = { x: 80, y: 80, scale: 1.2 };
+  render();
+}
+
+function fitToContent() {
+  const items = [...state.rooms, ...state.furniture];
+  if (items.length === 0) return resetView();
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  items.forEach(i => {
+    minX = Math.min(minX, i.x);
+    minY = Math.min(minY, i.y);
+    maxX = Math.max(maxX, i.x + i.width);
+    maxY = Math.max(maxY, i.y + i.height);
+  });
+  const pad = 80;
+  const svg = document.getElementById('canvas');
+  const w = svg.clientWidth - pad*2;
+  const h = svg.clientHeight - pad*2;
+  const bw = maxX - minX, bh = maxY - minY;
+  const scale = Math.min(w/bw, h/bh, 10);
+  state.view.scale = scale;
+  state.view.x = pad - minX * scale + (w - bw*scale)/2;
+  state.view.y = pad - minY * scale + (h - bh*scale)/2;
+  render();
+}
+
+// ============ Interaction ============
+let dragState = null;
+
+function onMouseDown(e) {
+  const svg = document.getElementById('canvas');
+  if (e.target.closest('#customModal')) return;
+
+  // Middle mouse = pan
+  if (e.button === 1) {
+    dragState = { type: 'pan', startX: e.clientX, startY: e.clientY, origX: state.view.x, origY: state.view.y };
+    e.preventDefault();
+    return;
+  }
+  if (e.button !== 0) return;
+
+  const g = e.target.closest('g[data-id]');
+  if (g) {
+    const id = +g.dataset.id;
+    const item = findItem(id);
+    if (!item) return;
+    state.selectedId = id;
+    const pt = clientToWorld(e.clientX, e.clientY);
+    dragState = {
+      type: 'move',
+      id,
+      offsetX: pt.x - item.x,
+      offsetY: pt.y - item.y,
+      moved: false
+    };
+    render();
+    e.preventDefault();
+  } else {
+    // empty area = pan
+    dragState = { type: 'pan', startX: e.clientX, startY: e.clientY, origX: state.view.x, origY: state.view.y, isBackground: true };
+    if (state.selectedId) {
+      state.selectedId = null;
+      render();
+    }
+  }
+}
+
+function onMouseMove(e) {
+  // Cursor position update
+  const pt = clientToWorld(e.clientX, e.clientY);
+  document.getElementById('cursorPos').textContent = `${Math.round(pt.x)}, ${Math.round(pt.y)} cm`;
+
+  if (!dragState) return;
+
+  if (dragState.type === 'pan') {
+    state.view.x = dragState.origX + (e.clientX - dragState.startX);
+    state.view.y = dragState.origY + (e.clientY - dragState.startY);
+    render();
+  } else if (dragState.type === 'move') {
+    const item = findItem(dragState.id);
+    if (!item) return;
+    let nx = pt.x - dragState.offsetX;
+    let ny = pt.y - dragState.offsetY;
+    if (state.gridVisible && !e.altKey) {
+      nx = Math.round(nx / 10) * 10;
+      ny = Math.round(ny / 10) * 10;
+    }
+    item.x = nx;
+    item.y = ny;
+    dragState.moved = true;
+    render();
+  }
+}
+
+function onMouseUp() {
+  if (dragState && dragState.type === 'move' && dragState.moved) saveState();
+  dragState = null;
+}
+
+function onWheel(e) {
+  e.preventDefault();
+  const svg = document.getElementById('canvas');
+  const rect = svg.getBoundingClientRect();
+  zoomBy(e.deltaY < 0 ? 1.12 : 1/1.12, e.clientX - rect.left, e.clientY - rect.top);
+}
+
+function onKeyDown(e) {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  const item = findItem(state.selectedId);
+  if (!item) return;
+
+  const step = e.shiftKey ? 1 : (state.gridVisible ? 10 : 1);
+
+  switch (e.key) {
+    case 'Delete':
+    case 'Backspace':
+      e.preventDefault();
+      deleteSelected();
+      break;
+    case 'r':
+    case 'R':
+      if (!isRoom(item)) { e.preventDefault(); rotateSelected(e.shiftKey ? -90 : 90); }
+      break;
+    case 'd':
+    case 'D':
+      if (!isRoom(item) && (e.ctrlKey || e.metaKey)) { e.preventDefault(); duplicateSelected(); }
+      break;
+    case 'ArrowLeft':  e.preventDefault(); item.x -= step; render(); saveState(); break;
+    case 'ArrowRight': e.preventDefault(); item.x += step; render(); saveState(); break;
+    case 'ArrowUp':    e.preventDefault(); item.y -= step; render(); saveState(); break;
+    case 'ArrowDown':  e.preventDefault(); item.y += step; render(); saveState(); break;
+    case 'Escape':
+      state.selectedId = null; render();
+      break;
+  }
+}
+
+// ============ Persistence ============
+const STORAGE_KEY = 'wohnungsplan.v1';
+let saveTimer = null;
+function saveState() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        rooms: state.rooms,
+        furniture: state.furniture,
+        view: state.view,
+        gridVisible: state.gridVisible,
+        nextId: state.nextId
+      }));
+    } catch (e) { console.error('Speichern fehlgeschlagen', e); }
+  }, 200);
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    state.rooms = data.rooms || [];
+    state.furniture = data.furniture || [];
+    state.view = data.view || state.view;
+    state.gridVisible = data.gridVisible !== false;
+    state.nextId = data.nextId || (Math.max(0, ...state.rooms.map(r=>r.id), ...state.furniture.map(f=>f.id)) + 1);
+    document.getElementById('gridBtn').textContent = 'Raster: ' + (state.gridVisible ? 'An' : 'Aus');
+  } catch (e) { console.error('Laden fehlgeschlagen', e); }
+}
+
+function exportJSON() {
+  const data = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    rooms: state.rooms,
+    furniture: state.furniture
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `wohnungsplan-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  setStatus('Exportiert.');
+}
+
+function importJSON(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!data.rooms && !data.furniture) throw new Error('Ungültiges Format');
+      if (state.rooms.length || state.furniture.length) {
+        if (!confirm('Aktuelle Planung überschreiben?')) return;
+      }
+      state.rooms = data.rooms || [];
+      state.furniture = data.furniture || [];
+      state.nextId = Math.max(0, ...state.rooms.map(r=>r.id||0), ...state.furniture.map(f=>f.id||0)) + 1;
+      state.selectedId = null;
+      render();
+      saveState();
+      fitToContent();
+      setStatus('Importiert.');
+    } catch (err) {
+      alert('Fehler beim Import: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+// ============ Demo ============
+function loadDemo() {
+  if (state.rooms.length || state.furniture.length) {
+    if (!confirm('Aktuelle Planung durch Demo ersetzen?')) return;
+  }
+  const baseId = 1;
+  state.rooms = [
+    { id: baseId+0, name: 'Wohnzimmer',     x: 0,   y: 0,   width: 500, height: 400, color: '#fef9f0' },
+    { id: baseId+1, name: 'Schlafzimmer',   x: 500, y: 0,   width: 350, height: 400, color: '#f0f4fa' },
+    { id: baseId+2, name: 'Küche',          x: 0,   y: 400, width: 300, height: 300, color: '#fff5e0' },
+    { id: baseId+3, name: 'Bad',            x: 300, y: 400, width: 200, height: 300, color: '#e8f4f8' },
+    { id: baseId+4, name: 'Flur',           x: 500, y: 400, width: 200, height: 300, color: '#f8f8f8' },
+    { id: baseId+5, name: 'Arbeitszimmer',  x: 700, y: 400, width: 150, height: 300, color: '#faf0f0' }
+  ];
+  state.furniture = [
+    { id: 10, type:'Sofa 3-Sitzer',    name:'Sofa 3-Sitzer',    x: 30,  y: 30,  width: 220, height: 90,  rotation: 0, color:'#8ca9c4' },
+    { id: 11, type:'Couchtisch',       name:'Couchtisch',       x: 80,  y: 150, width: 110, height: 60,  rotation: 0, color:'#c9a274' },
+    { id: 12, type:'TV-Bank',          name:'TV-Bank',          x: 30,  y: 340, width: 160, height: 45,  rotation: 0, color:'#8b6f47' },
+    { id: 13, type:'Esstisch 4 Pers.', name:'Esstisch',         x: 320, y: 60,  width: 120, height: 80,  rotation: 0, color:'#c9a274' },
+    { id: 14, type:'Stuhl',            name:'Stuhl',            x: 335, y: 10,  width: 45,  height: 50,  rotation: 0, color:'#c9a274' },
+    { id: 15, type:'Stuhl',            name:'Stuhl',            x: 395, y: 10,  width: 45,  height: 50,  rotation: 0, color:'#c9a274' },
+    { id: 16, type:'Bett 160×200',     name:'Bett 160×200',     x: 660, y: 50,  width: 160, height: 200, rotation: 0, color:'#e8c9a0' },
+    { id: 17, type:'Nachttisch',       name:'Nachttisch',       x: 610, y: 70,  width: 45,  height: 40,  rotation: 0, color:'#c9a274' },
+    { id: 18, type:'Kleiderschrank 200',name:'Kleiderschrank',  x: 530, y: 340, width: 200, height: 60,  rotation: 0, color:'#8b6f47' },
+    { id: 19, type:'Küchenzeile 300',  name:'Küchenzeile',      x: 0,   y: 440, width: 280, height: 60,  rotation: 0, color:'#8b6f47' },
+    { id: 20, type:'Kühlschrank',      name:'Kühlschrank',      x: 0,   y: 510, width: 60,  height: 65,  rotation: 0, color:'#f5f5f5' },
+    { id: 21, type:'Esstisch 4 Pers.', name:'Esstisch',         x: 130, y: 560, width: 120, height: 80,  rotation: 0, color:'#c9a274' },
+    { id: 22, type:'WC',               name:'WC',               x: 310, y: 630, width: 40,  height: 65,  rotation: 0, color:'#ffffff' },
+    { id: 23, type:'Waschbecken',      name:'Waschbecken',      x: 370, y: 640, width: 60,  height: 50,  rotation: 0, color:'#ffffff' },
+    { id: 24, type:'Dusche 90×90',     name:'Dusche',           x: 310, y: 410, width: 90,  height: 90,  rotation: 0, color:'#c8e0e8' },
+    { id: 25, type:'Badewanne',        name:'Badewanne',        x: 320, y: 540, width: 170, height: 75,  rotation: 90, color:'#c8e0e8' },
+    { id: 26, type:'Schreibtisch 120', name:'Schreibtisch',     x: 710, y: 420, width: 120, height: 70,  rotation: 0, color:'#c9a274' },
+    { id: 27, type:'Bürostuhl',        name:'Bürostuhl',        x: 740, y: 500, width: 60,  height: 60,  rotation: 0, color:'#4a4a4a' },
+    { id: 28, type:'Bücherregal 120',  name:'Bücherregal',      x: 710, y: 650, width: 120, height: 30,  rotation: 0, color:'#8b6f47' },
+    { id: 29, type:'Fenster 180',      name:'Fenster 180',      x: 160, y: -6,  width: 180, height: 12,  rotation: 0, color:'#b0d0e0' },
+    { id: 30, type:'Fenster 140',      name:'Fenster 140',      x: 610, y: -6,  width: 140, height: 12,  rotation: 0, color:'#b0d0e0' },
+    { id: 31, type:'Tür 90cm',         name:'Tür 90cm',         x: 505, y: 394, width: 90,  height: 12,  rotation: 0, color:'#d4a574' }
+  ];
+  state.nextId = 100;
+  state.selectedId = null;
+  render();
+  saveState();
+  fitToContent();
+  setStatus('Demo-Wohnung geladen.');
+}
+
+// ============ Misc ============
+let statusTimer = null;
+function setStatus(msg) {
+  document.getElementById('statusbar').textContent = msg;
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => document.getElementById('statusbar').textContent = 'Bereit', 3000);
+}
+
+// ============ Init ============
+function init() {
+  renderCatalog();
+  loadState();
+  render();
+
+  const svg = document.getElementById('canvas');
+  svg.addEventListener('mousedown', onMouseDown);
+  window.addEventListener('mousemove', onMouseMove);
+  window.addEventListener('mouseup', onMouseUp);
+  svg.addEventListener('wheel', onWheel, { passive: false });
+  document.addEventListener('keydown', onKeyDown);
+  window.addEventListener('resize', render);
+
+  // Prevent context menu on canvas so right-click doesn't interfere
+  svg.addEventListener('contextmenu', e => e.preventDefault());
+
+  // Close modal on background click
+  document.getElementById('customModal').addEventListener('click', e => {
+    if (e.target.id === 'customModal') closeCustomFurnitureModal();
+  });
+
+  // First-time: offer demo
+  if (state.rooms.length === 0 && state.furniture.length === 0) {
+    setStatus('Willkommen! Klicke auf "Demo laden" oder "+ Raum" zum Starten.');
+  }
+}
+
+init();
+</script>
+</body>
+</html>

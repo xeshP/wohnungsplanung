@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "exportedAt": "2026-04-20T00:00:00.000Z",
+  "note": "Meine Wohnung - tatsächliche Maße. Wohnzimmer-Länge mit ca. 4m geschätzt.",
+  "rooms": [
+    {
+      "id": 1,
+      "name": "Schlafzimmer",
+      "x": 0,
+      "y": 0,
+      "width": 410,
+      "height": 270,
+      "color": "#f0f4fa"
+    },
+    {
+      "id": 2,
+      "name": "Wohnzimmer (ca. 4m)",
+      "x": 440,
+      "y": 0,
+      "width": 300,
+      "height": 400,
+      "color": "#fef9f0"
+    },
+    {
+      "id": 3,
+      "name": "Büro",
+      "x": 760,
+      "y": 0,
+      "width": 340,
+      "height": 300,
+      "color": "#faf0f0"
+    },
+    {
+      "id": 4,
+      "name": "Flur",
+      "x": 0,
+      "y": 290,
+      "width": 430,
+      "height": 120,
+      "color": "#f8f8f8"
+    },
+    {
+      "id": 5,
+      "name": "Küche",
+      "x": 0,
+      "y": 430,
+      "width": 275,
+      "height": 245,
+      "color": "#fff5e0"
+    },
+    {
+      "id": 6,
+      "name": "Bad",
+      "x": 290,
+      "y": 430,
+      "width": 275,
+      "height": 155,
+      "color": "#e8f4f8"
+    }
+  ],
+  "furniture": []
+}
